@@ -443,7 +443,7 @@ static void pad_button(int button, int down)
     case SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER:                /* Black */
         if (down) {
             if (mem[KeyCounter] != CHEAT_DONE) {
-                if (macro_step < 0) { macro_step = 0; macro_timer = 0; }
+                if (macro_step < 0 && in_play()) { macro_step = 0; macro_timer = 0; }
             } else {
                 start_teleport(button == SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER);
             }
@@ -488,9 +488,12 @@ static void read_pad_axes(void)
     if (left)  joy |= 0x02;
     if (fire)  joy |= 0x10;
     zx_kempston = joy;
-    /* Also press O / P so that left/right resume a paused game. */
-    set_bit(pad_keys, ZX_ROW_P_Y, 1, left);
-    set_bit(pad_keys, ZX_ROW_P_Y, 0, right);
+    /* Also press O / P so that left/right resume a paused game. Not while
+     * the cheat macro is typing: Manic Miner 128's TYPEWRITER is read from
+     * the P-Y row, and a stray O / P there resets the game's key counter. */
+    int typing = macro_step >= 0;
+    set_bit(pad_keys, ZX_ROW_P_Y, 1, left && !typing);
+    set_bit(pad_keys, ZX_ROW_P_Y, 0, right && !typing);
 }
 
 static void poll_input(void)
@@ -678,6 +681,7 @@ static void hs_track_cheats(void)
     if (hs_was_title && !title) hs_cheated = 0;     /* a new game has begun */
     hs_was_title = title;
     if (title) return;
+    if (mem[KeyCounter] == CHEAT_DONE && !hs_cheated) plat_log("MM: cheat on\n");
     if (mem[KeyCounter] == CHEAT_DONE) hs_cheated = 1;
     if (v128 && (mem[MM128_PatchLivesDec] != 0x35 || mem[MM128_PatchAirCall] != 0xCD))
         hs_cheated = 1;
